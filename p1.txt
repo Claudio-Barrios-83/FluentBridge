@@ -1,0 +1,8 @@
+Etapa 1: Motor de captura de audio y VAD (Python).
+Escribe el código para un módulo `audio_engine.py`. Necesito una clase asíncrona que:
+1. Inicialice PyAudio y busque dinámicamente el índice del micrófono por defecto para entrada.
+2. Busque dinámicamente el índice del dispositivo de salida cuyo nombre contenga "CABLE Input".
+3. Capture el audio en chunks de manera no bloqueante.
+4. Implemente WebRTC VAD (o un VAD ligero equivalente). Si el chunk contiene silencio, se descarta. Si contiene voz humana, se encola en una `asyncio.Queue` para su posterior procesamiento.
+5. Incluya logs detallados (nivel INFO y DEBUG) indicando cuándo detecta voz, silencios y si hay problemas de buffer overflow.
+No implementes la parte de Google Cloud todavía. Dame solo esta clase probada y lista para ser consumida.

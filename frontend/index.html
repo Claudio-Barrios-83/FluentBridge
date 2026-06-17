@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>FluentBridge - Live Voice Translator</title>
+    <style>
+        :root {
+            --bg-dark: #0f0f0f;
+            --panel-bg: #1a1a1a;
+            --accent: #00d4ff;
+            --text-main: #e0e0e0;
+            --text-dim: #888;
+            --success: #2ecc71;
+            --warning: #f1c40f;
+            --danger: #e74c3c;
+        }
+
+        body {
+            font-family: "Segoe UI", sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            background-color: var(--panel-bg);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+        }
+
+        .brand {
+            font-weight: 800;
+            font-size: 1.2rem;
+            color: var(--accent);
+            letter-spacing: -0.5px;
+        }
+
+        .status-pill {
+            background: #252525;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--danger);
+        }
+
+        .dot.online {
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            background-color: var(--panel-bg);
+            border-right: 1px solid #333;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .config-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            font-weight: 700;
+        }
+
+        select {
+            background: #252525;
+            border: 1px solid #444;
+            color: white;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .helper-card {
+            padding: 15px;
+            background: #111;
+            border-radius: 8px;
+            border: 1px dashed #333;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .helper-title {
+            font-size: 0.72rem;
+            color: var(--accent);
+            font-weight: 800;
+            letter-spacing: 0.06em;
+        }
+
+        .helper-copy {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        .display-area {
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 20px;
+            overflow: hidden;
+        }
+
+        .live-box {
+            background: #151515;
+            border-radius: 12px;
+            padding: 30px;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            border: 1px solid #222;
+            position: relative;
+        }
+
+        #partial-translation {
+            font-size: 1.2rem;
+            color: var(--text-dim);
+            font-style: italic;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        #last-translation {
+            font-size: 2.2rem;
+            font-weight: 700;
+            line-height: 1.2;
+            color: #fff;
+        }
+
+        .source-line {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid #222;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .source-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            min-width: 56px;
+        }
+
+        #source-text {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #b8b8b8;
+        }
+
+        .transcript-container {
+            flex-grow: 1;
+            background: #151515;
+            border-radius: 12px;
+            padding: 20px;
+            overflow-y: auto;
+            border: 1px solid #222;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .transcript-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .transcript-header {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            font-weight: 700;
+        }
+
+        .transcript-entry {
+            padding-bottom: 12px;
+            border-bottom: 1px solid #222;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .ts-time {
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+        }
+
+        .ts-text {
+            font-size: 1rem;
+            line-height: 1.5;
+            color: var(--text-main);
+        }
+
+        .ts-source {
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: var(--text-dim);
+            margin-top: 5px;
+        }
+
+        .controls-footer {
+            padding: 20px;
+            background: var(--panel-bg);
+            border-top: 1px solid #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+
+        button {
+            padding: 12px 40px;
+            border-radius: 30px;
+            border: none;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1rem;
+        }
+
+        #mute-btn {
+            background: var(--accent);
+            color: #000;
+        }
+
+        #mute-btn.muted {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        .hint {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        kbd {
+            background: #333;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: var(--accent);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="brand">FLUENTBRIDGE <span style="font-weight: 300; font-size: 0.8rem; color: var(--text-dim);">LIVE VOICE</span></div>
+        <div class="status-pill">
+            <div id="status-indicator" class="dot"></div>
+            <span id="status-text">DISCONNECTED</span>
+            <span id="heartbeat-info" style="color: #555; margin-left: 10px;"></span>
+            <span id="backend-info" style="color: #888; margin-left: 10px; max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></span>
+        </div>
+    </header>
+
+    <main>
+        <div class="sidebar">
+            <div class="config-group">
+                <label>Audio Input (What You Say)</label>
+                <select id="input-device"></select>
+            </div>
+            <div class="config-group">
+                <label>Audio Output (Where Translation Plays)</label>
+                <select id="output-device"></select>
+            </div>
+            <div class="config-group">
+                <label>Voice (How It Sounds)</label>
+                <select id="voice-select"></select>
+            </div>
+            <div class="config-group">
+                <label>Translation Route</label>
+                <div style="display: flex; gap: 5px;">
+                    <select id="source-lang" style="flex: 1;">
+                        <option value="es-ES">Spanish</option>
+                        <option value="pt-BR">Portuguese</option>
+                        <option value="en-US">English</option>
+                    </select>
+                    <span style="align-self: center; color: var(--text-dim);">-></span>
+                    <select id="target-lang" style="flex: 1;">
+                        <option value="en-US">English</option>
+                        <option value="es-ES">Spanish</option>
+                        <option value="pt-BR">Portuguese</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="helper-card" style="margin-top: auto;">
+                <div class="helper-title">WHAT THIS DOES</div>
+                <div id="purpose-copy-primary" class="helper-copy">
+                    Everything you say in the source language is transcribed, translated into the target language, and spoken back with a natural voice.
+                </div>
+                <div id="purpose-copy-secondary" class="helper-copy">
+                    Use it for interviews, meetings, support, sales, and bilingual work when you need fast spoken translation.
+                </div>
+            </div>
+
+            <div class="helper-card">
+                <div class="helper-title">INPUT TIP</div>
+                <div class="helper-copy">
+                    For direct conversation, choose your microphone. To translate system audio, use Stereo Mix or a virtual cable when your machine supports it.
+                </div>
+            </div>
+        </div>
+
+        <div class="display-area">
+            <div class="live-box">
+                <label style="position: absolute; top: 10px; left: 15px;">Live Translation</label>
+                <div id="partial-translation">Speak now. I will translate and voice it in English.</div>
+                <div id="last-translation">Ready for your first phrase.</div>
+                <div class="source-line">
+                    <span class="source-label">Heard</span>
+                    <span id="source-text">Waiting for your first phrase.</span>
+                </div>
+            </div>
+
+            <div class="transcript-container" id="transcript">
+                <div class="transcript-header">Recent Translations</div>
+                <div class="transcript-list" id="transcript-list"></div>
+            </div>
+        </div>
+    </main>
+
+    <div class="controls-footer">
+        <button id="mute-btn">
+            <span id="mute-icon">MIC</span> <span id="mute-text">LIVE TRANSLATION ON</span>
+        </button>
+        <div class="hint">Press <kbd>SPACE</kbd> to pause or resume listening</div>
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>

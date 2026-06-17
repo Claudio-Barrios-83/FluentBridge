@@ -1,0 +1,7 @@
+Etapa 2: El Pipeline de Traducción (Google Cloud).
+Escribe el módulo `gcp_pipeline.py`. Necesito una clase asíncrona que consuma la `asyncio.Queue` del motor de audio (Etapa 1) y haga lo siguiente:
+1. Abra un stream gRPC bidireccional usando la `Google Cloud Media Translation API`. Debe enviar el audio detectado por el VAD (origen: es-ES o pt-BR, destino: en-US).
+2. Al recibir el texto traducido (`is_final=True`), envíe ese texto de forma asíncrona a la API de `Google Cloud Text-to-Speech` (TTS) para generar el audio en inglés.
+3. El audio generado por el TTS debe ser reproducido inmediatamente a través de PyAudio hacia el dispositivo "CABLE Input" (que configuramos en la Etapa 1).
+
+Asegúrate de manejar las credenciales correctamente (vía GOOGLE_APPLICATION_CREDENTIALS) y capturar excepciones de red (timeouts, cuotas excedidas) logueando el error y reintentando la conexión de forma segura sin romper el event loop de asyncio.

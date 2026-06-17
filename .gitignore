@@ -1,0 +1,9 @@
+venv/
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc
+.env
+FluentBridge-feedbacksnap-4bac1efe1691.json
+*.json

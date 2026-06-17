@@ -1,0 +1,6 @@
+Etapa 3: Comunicación IPC y Control de Ciclo de Vida.
+Escribe el `main.py` de Python. Este script orquestará las clases anteriores y levantará un servidor WebSocket local (usando la librería `websockets`).
+Requisitos del servidor WebSocket:
+1. Debe emitir los logs y los textos traducidos hacia el cliente conectado (el futuro frontend).
+2. Debe recibir comandos de control (ej: {"action": "mute"}, {"action": "unmute"}).
+3. Sistema de Heartbeats: Debe esperar un mensaje {"action": "ping"} cada 5 segundos del cliente. Si pasan 15 segundos sin recibir un ping (indicando que Electron se cerró abruptamente o crasheó), el proceso de Python debe ejecutar un cierre elegante (limpiar buffers de audio, cerrar conexiones gRPC y hacer sys.exit(0)) para no dejar un proceso zombie capturando el micrófono.

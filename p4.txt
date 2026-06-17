@@ -1,0 +1,10 @@
+Etapa 4: El Frontend en Electron.
+Genera la estructura básica para el cliente Electron (Node.js/JS).
+1. `main.js`: Debe encargarse de lanzar el proceso hijo de Python (`main.py`) al iniciar la app y matarlo si la app se cierra.
+2. `renderer.js` / HTML: Una UI sencilla y moderna que:
+   - Se conecte al WebSocket local expuesto por Python.
+   - Envíe automáticamente los heartbeats (pings) cada 5 segundos.
+   - Muestre el estado de la conexión (Conectado/Desconectado).
+   - Tenga un botón gigante para "Mute/Unmute".
+   - Tenga una consola visual de texto (un div con scroll) donde se vayan imprimiendo las traducciones que llegan por el WebSocket en tiempo real.
+Mantén las dependencias front-end al mínimo (Vanilla JS o un setup muy ligero de React).
