@@ -23,6 +23,7 @@ let ws;
 let isMuted = false;
 let pingInterval;
 let lastConfigSignature = '';
+let idleHintTimer;
 
 const LANGUAGE_LABELS = {
     'es-ES': 'Spanish',
@@ -50,6 +51,31 @@ function setLiveText(element, text, state) {
     element.dataset.state = state;
 }
 
+function updateFinalTextSize(text) {
+    translationFinal.classList.remove('size-large', 'size-medium', 'size-small', 'size-compact');
+
+    const length = (text || '').trim().length;
+    if (length > 240) {
+        translationFinal.classList.add('size-compact');
+    } else if (length > 160) {
+        translationFinal.classList.add('size-small');
+    } else if (length > 95) {
+        translationFinal.classList.add('size-medium');
+    } else {
+        translationFinal.classList.add('size-large');
+    }
+}
+
+function scheduleIdleHint() {
+    clearTimeout(idleHintTimer);
+    idleHintTimer = setTimeout(() => {
+        if (isMuted) {
+            return;
+        }
+        translationPartial.textContent = `Listening for the next ${languageLabel(sourceLangSelect.value)} phrase...`;
+    }, 2200);
+}
+
 function resetLiveDisplay() {
     const sourceName = languageLabel(sourceLangSelect.value);
     const targetName = languageLabel(targetLangSelect.value);
@@ -59,7 +85,9 @@ function resetLiveDisplay() {
 
     translationPartial.textContent = introCopy;
     setLiveText(translationFinal, 'Ready for your first phrase.', 'placeholder');
+    updateFinalTextSize('Ready for your first phrase.');
     setLiveText(sourceText, `Waiting for your first ${sourceName} phrase.`, 'placeholder');
+    clearTimeout(idleHintTimer);
 }
 
 function updatePurposeCopy() {
@@ -215,11 +243,14 @@ function populateVoices(voices, languageCode) {
 }
 
 function handleTranslation(data) {
+    scheduleIdleHint();
+
     if (data.is_final) {
         const text = data.text.trim();
         if (!text) return;
 
         setLiveText(translationFinal, text, 'result');
+        updateFinalTextSize(text);
         translationPartial.textContent = '';
         if (data.transcript) {
             setLiveText(sourceText, data.transcript, 'result');
@@ -321,13 +352,16 @@ function toggleMute() {
 
 function updateMuteUI() {
     if (isMuted) {
+        clearTimeout(idleHintTimer);
         muteBtn.classList.add('muted');
         muteText.textContent = 'LISTENING PAUSED';
         muteIcon.textContent = 'OFF';
+        translationPartial.textContent = 'Listening paused.';
     } else {
         muteBtn.classList.remove('muted');
         muteText.textContent = 'LIVE TRANSLATION ON';
         muteIcon.textContent = 'MIC';
+        scheduleIdleHint();
     }
 }
 

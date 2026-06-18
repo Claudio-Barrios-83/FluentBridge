@@ -18,23 +18,27 @@ class AudioEngine:
     """
     Motor de captura de audio con VAD.
 
-    Google Media Translation necesita un stream continuo. Por eso el motor
-    siempre encola los frames capturados y usa VAD solo para logging y futuras
-    optimizaciones.
+    El stream hacia Google debe mantenerse continuo. Por eso, cuando no se
+    detecta voz por un pequeno margen, el motor encola silencio para sostener
+    la sesion sin seguir enviando audio real de ambiente indefinidamente.
     """
 
     def __init__(
         self,
         sample_rate: int = 16000,
         frame_duration_ms: int = 30,
-        vad_aggressiveness: int = 3,
+        vad_aggressiveness: int = 2,
+        trailing_silence_ms: int = 900,
     ):
         self.sample_rate = sample_rate
         self.frame_duration_ms = frame_duration_ms
         self.chunk_size = int(sample_rate * frame_duration_ms / 1000)
+        self.trailing_silence_ms = trailing_silence_ms
+        self.trailing_silence_frames = max(1, trailing_silence_ms // frame_duration_ms)
 
         self.pa = pyaudio.PyAudio()
         self.vad = webrtcvad.Vad(vad_aggressiveness)
+        self.silence_frame = b"\x00" * (self.chunk_size * 2)
 
         self.input_queue: asyncio.Queue = asyncio.Queue()
         self.input_stream: Optional[pyaudio.Stream] = None
@@ -45,6 +49,7 @@ class AudioEngine:
         self.is_running = False
         self.is_muted = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._speech_hold_frames = 0
 
     def get_devices(self):
         """Devuelve una lista de dispositivos de entrada y salida disponibles."""
@@ -114,13 +119,22 @@ class AudioEngine:
         try:
             is_speech = self.vad.is_speech(in_data, self.sample_rate)
 
+            if is_speech:
+                self._speech_hold_frames = self.trailing_silence_frames
+                payload = in_data
+            elif self._speech_hold_frames > 0:
+                self._speech_hold_frames -= 1
+                payload = in_data
+            else:
+                payload = self.silence_frame
+
             if not self._loop or self._loop.is_closed() or not self._loop.is_running():
                 if getattr(self, "_last_loop_warning", 0) + 2 < time.time():
                     logger.warning("Loop de asyncio no disponible; audio descartado.")
                     self._last_loop_warning = time.time()
                 return (None, pyaudio.paContinue)
 
-            self._loop.call_soon_threadsafe(self.input_queue.put_nowait, in_data)
+            self._loop.call_soon_threadsafe(self.input_queue.put_nowait, payload)
 
             if is_speech and getattr(self, "_last_speech_log", 0) + 2 < time.time():
                 logger.info("Capturando voz...")
@@ -138,6 +152,7 @@ class AudioEngine:
 
         self._find_devices()
         self._loop = asyncio.get_running_loop()
+        self._speech_hold_frames = 0
 
         logger.info(f"Iniciando captura de audio (In: {self.input_device_index}, Out: {self.output_device_index})")
 
@@ -176,6 +191,7 @@ class AudioEngine:
             self.input_stream = None
 
         self._loop = None
+        self._speech_hold_frames = 0
         logger.info("Motor de audio detenido.")
 
     def set_devices(self, input_index: int, output_index: int):

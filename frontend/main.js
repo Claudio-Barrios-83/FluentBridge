@@ -4,7 +4,10 @@ const net = require('net');
 const path = require('path');
 
 let mainWindow;
-let pythonProcess;
+let pythonProcess = null;
+let backendStartedByElectron = false;
+let isQuitting = false;
+
 const BACKEND_HOST = '127.0.0.1';
 const BACKEND_PORT = 8888;
 
@@ -16,7 +19,7 @@ function createWindow() {
             nodeIntegration: true,
             contextIsolation: false
         },
-        title: "FluentBridge Pro - Interview Mode"
+        title: 'FluentBridge Pro - Interview Mode'
     });
 
     mainWindow.loadFile('index.html');
@@ -27,22 +30,85 @@ function createWindow() {
 }
 
 function startPythonBackend() {
-    // Detectar si estamos en Windows o Linux/Mac
-    const isWin = process.platform === "win32";
+    const isWin = process.platform === 'win32';
     const pythonSubPath = isWin ? ['venv', 'Scripts', 'python.exe'] : ['venv', 'bin', 'python'];
-    
-    const venvPath = path.join(__dirname, '..', ...pythonSubPath);
-    const scriptPath = path.join(__dirname, '..', 'main.py');
+    const projectRoot = path.join(__dirname, '..');
+    const pythonPath = path.join(projectRoot, ...pythonSubPath);
+    const scriptPath = path.join(projectRoot, 'main.py');
 
-    console.log(`Iniciando backend en ${process.platform}: ${venvPath} ${scriptPath}`);
-    
-    pythonProcess = spawn(venvPath, [scriptPath], {
+    console.log(`Iniciando backend en ${process.platform}: ${pythonPath} ${scriptPath}`);
+
+    pythonProcess = spawn(pythonPath, [scriptPath], {
+        cwd: projectRoot,
         stdio: 'inherit',
-        shell: isWin // Necesario en algunos entornos de Windows
+        shell: false,
+        windowsHide: true
     });
+    backendStartedByElectron = true;
 
     pythonProcess.on('error', (err) => {
         console.error('Fallo al iniciar el backend de Python:', err);
+    });
+
+    pythonProcess.on('exit', (code, signal) => {
+        console.log(`Backend finalizado. code=${code} signal=${signal}`);
+        pythonProcess = null;
+        backendStartedByElectron = false;
+    });
+}
+
+function stopPythonBackend() {
+    return new Promise((resolve) => {
+        if (!pythonProcess || !backendStartedByElectron) {
+            resolve();
+            return;
+        }
+
+        const managedProcess = pythonProcess;
+        const pid = managedProcess.pid;
+        let finished = false;
+
+        const finish = () => {
+            if (finished) {
+                return;
+            }
+            finished = true;
+            pythonProcess = null;
+            backendStartedByElectron = false;
+            resolve();
+        };
+
+        console.log(`Cerrando backend de Python (pid=${pid})...`);
+        managedProcess.once('exit', finish);
+
+        if (process.platform === 'win32') {
+            const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
+                stdio: 'ignore',
+                windowsHide: true
+            });
+
+            killer.once('error', (err) => {
+                console.error('Fallo al cerrar el backend con taskkill:', err);
+                try {
+                    managedProcess.kill();
+                } catch (killError) {
+                    console.error('Fallo al cerrar el backend de Python:', killError);
+                    finish();
+                }
+            });
+
+            killer.once('exit', () => {
+                setTimeout(finish, 250);
+            });
+            return;
+        }
+
+        try {
+            managedProcess.kill('SIGTERM');
+        } catch (err) {
+            console.error('Fallo al cerrar el backend de Python:', err);
+            finish();
+        }
     });
 }
 
@@ -85,9 +151,13 @@ app.on('window-all-closed', () => {
     }
 });
 
-app.on('quit', () => {
-    if (pythonProcess) {
-        console.log('Cerrando backend de Python...');
-        pythonProcess.kill();
+app.on('before-quit', async (event) => {
+    if (isQuitting) {
+        return;
     }
+
+    isQuitting = true;
+    event.preventDefault();
+    await stopPythonBackend();
+    app.quit();
 });
