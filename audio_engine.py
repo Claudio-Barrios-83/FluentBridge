@@ -122,6 +122,13 @@ class AudioInputChannel:
         except asyncio.QueueFull:
             pass
 
+    def _drain_queue(self) -> None:
+        while True:
+            try:
+                self.input_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+
     def _audio_callback(self, in_data, frame_count, time_info, status):
         if status:
             logger.warning(f"[{self.label}] Estado de stream de audio: {status}")
@@ -168,6 +175,7 @@ class AudioInputChannel:
 
         self._loop = asyncio.get_running_loop()
         self._speech_hold_frames = 0
+        self._drain_queue()
         logger.info(f"[{self.label}] Iniciando captura (In: {self.input_device_index})")
 
         try:
@@ -208,6 +216,7 @@ class AudioInputChannel:
 
         self._loop = None
         self._speech_hold_frames = 0
+        self._drain_queue()
         logger.info(f"[{self.label}] Canal detenido.")
 
     def snapshot(self) -> Dict[str, Optional[object]]:

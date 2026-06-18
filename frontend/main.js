@@ -19,7 +19,7 @@ function createWindow() {
             nodeIntegration: true,
             contextIsolation: false
         },
-        title: 'FluentBridge Pro - Interview Mode'
+        title: 'FluentBridge Pro - Meeting Bridge'
     });
 
     mainWindow.loadFile('index.html');
